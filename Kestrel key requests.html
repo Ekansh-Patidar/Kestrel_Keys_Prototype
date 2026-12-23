@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kestrel key requests</title>
+<meta name="claude:search" content="A clickable prototype of an internal portal for requesting, approving and turning off API keys at a fictional software company. It has a request form with a purpose dropdown, a duplicate check and risk-based routing, a Slack-style approval message, a dashboard of every key, numbered design notes and a step-by-step walkthrough. Product mock-up with sample data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--panel:light-dark(#eef1f3,#1f2327);--steel:light-dark(#d5dbe0,#2b3136);--ink:light-dark(#111416,#eef1f3);--mute:light-dark(#5b646c,#9aa5ae);--line:light-dark(#d5dbe0,#353c42);--red:#e8251a;--redbg:light-dark(#fde7e5,#3a1c1a);--ok:light-dark(#0a7d55,#4fd1a0);--okbg:light-dark(#e2f4ec,#15302a);--amb:light-dark(#9a5b00,#f3b85a);--ambbg:light-dark(#fff2dc,#3a2e17);--blue:light-dark(#1d5fd1,#7fa8f5);--bluebg:light-dark(#e6eefc,#1b2742)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.1;margin:0}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header{background:var(--steel);padding:12px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center}
+.brand{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;font-size:20px;display:flex;gap:10px;align-items:center}
+.brand svg{flex:none}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav a{padding:10px 14px;border-radius:8px;text-decoration:none;color:var(--ink);font-weight:600;font-size:15px;min-height:44px;display:flex;align-items:center}
+nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
+.tag{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#btnNotes[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.pin{position:absolute;top:-11px;right:-11px;width:26px;height:26px;border-radius:50%;background:var(--red);color:#fff;font:700 13px/26px Inter,sans-serif;text-align:center;z-index:6;box-shadow:0 0 0 3px var(--bg);pointer-events:none}
+.np{position:fixed;left:16px;bottom:16px;width:min(360px,calc(100vw - 32px));max-height:46vh;overflow-y:auto;background:var(--bg);border:2px solid var(--red);border-radius:12px;padding:14px 16px;z-index:35;box-shadow:0 8px 30px rgb(0 0 0 / .18)}
+.np h3{font-size:16px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+.np ol{margin:0;padding:0;list-style:none}
+.np li{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.45}
+.np li b.n{flex:none;width:22px;height:22px;border-radius:50%;background:var(--red);color:#fff;font-size:12px;display:grid;place-items:center}
+.tour{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;width:min(760px,calc(100vw - 32px));background:var(--ink);color:var(--bg);border-radius:14px;padding:14px 16px;z-index:36;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.tour p{margin:0;flex:1 1 280px;font-size:15px}
+.tour small{display:block;opacity:.7;font-size:13px}
+.tour .btn{background:transparent;color:var(--bg);border-color:var(--bg)}
+.tour .btn.pri{background:var(--bg);color:var(--ink)}
+body.touring main{padding-bottom:140px}
+body.touring .np{bottom:120px}
+main{padding:24px max(4vw,16px) 64px;max-width:1280px;margin:0 auto}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;background:var(--panel)}
+.p-red{background:var(--redbg);color:var(--red)}.p-ok{background:var(--okbg);color:var(--ok)}.p-amb{background:var(--ambbg);color:var(--amb)}.p-blue{background:var(--bluebg);color:var(--blue)}
+.btn{border:1px solid var(--ink);background:var(--bg);border-radius:8px;padding:10px 16px;min-height:44px;font-weight:600}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn.danger{border-color:var(--red);color:var(--red)}
+.btn.sm{min-height:36px;padding:6px 12px;font-size:14px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.card{border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--bg)}
+.mute{color:var(--mute)}
+.small{font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.grid2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header>
+  <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="9" cy="13" r="6" fill="none" stroke="currentColor" stroke-width="3"/><path d="M15 13h9M20 13v5M24 13v4" stroke="currentColor" stroke-width="3" fill="none"/></svg>Kestrel Keys</div>
+  <nav>
+    <a href="#request" id="nav-request">Request a key</a>
+    <a href="#approve" id="nav-approve">Approve (Slack)</a>
+    <a href="#dashboard" id="nav-dashboard">Key dashboard</a>
+  </nav>
+  <div class="tag"><span class="small mute">Prototype · data from Tables A and B</span><button class="btn sm" id="btnNotes" aria-pressed="false">Design notes</button><button class="btn sm pri" id="btnTour">Walkthrough</button></div>
+</header>
+
+<main>
+
+<style>
+.scen{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 20px}
+.scen button{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 12px;text-align:left;min-height:44px;max-width:250px}
+.scen button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.scen b{display:block;font-size:14px}.scen span{font-size:13px;color:var(--mute)}
+.steps{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
+.steps span{font-size:14px;padding:4px 10px;border-radius:999px;background:var(--panel);color:var(--mute)}
+.steps span.on{background:var(--ink);color:var(--bg)}
+.me{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px 16px;background:var(--panel);border-radius:10px;padding:12px 14px;margin-bottom:18px}
+.me div{font-size:14px}.me small{display:block;color:var(--mute);font-size:13px}
+label.f{display:block;font-weight:600;font-size:15px;margin:14px 0 6px}
+label.f small{font-weight:400;color:var(--mute)}
+select,input[type=text],textarea{width:100%;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-height:44px}
+textarea{min-height:64px;resize:vertical}
+.acc{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.acc label{border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;display:block}
+.acc input{margin-right:6px}
+.acc label:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.acc small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.route h3{font-size:18px;margin-bottom:10px}
+.route .big{font-family:"Inter Tight",Inter,sans-serif;font-size:28px;font-weight:700;margin:4px 0}
+.urg{background:var(--redbg);border-radius:10px;padding:12px;margin-top:12px}
+.chk{list-style:none;padding:0;margin:0 0 16px}
+.chk li{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.chk i{font-style:normal;font-weight:700;width:22px;flex:none;text-align:center}
+.alert{border:2px solid var(--amb);background:var(--ambbg);border-radius:12px;padding:16px;margin-bottom:16px}
+.alert h3{font-size:18px;margin-bottom:6px}
+.alert .opt{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.alert .opt button{text-align:left}
+.keymini{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:8px;font-size:14px}
+.tl{list-style:none;padding:0;margin:16px 0;position:relative}
+.tl li{position:relative;padding:0 0 16px 32px}
+.tl li::before{content:"";position:absolute;left:8px;top:22px;bottom:-2px;width:2px;background:var(--line)}
+.tl li:last-child::before{display:none}
+.tl .dot{position:absolute;left:0;top:2px;width:18px;height:18px;border-radius:50%;border:2px solid var(--mute);background:var(--bg)}
+.tl .done .dot{background:var(--ok);border-color:var(--ok)}
+.tl .now .dot{background:var(--amb);border-color:var(--amb)}
+.tl b{display:block}
+.result{display:flex;gap:14px;align-items:flex-start}
+.result .ic{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:22px;background:var(--ink);color:var(--bg)}
+.result .big{font-family:"Inter Tight",Inter,sans-serif;font-size:30px;font-weight:700;line-height:1.1}
+</style>
+<section id="v-request" hidden>
+  <h1 style="font-size:clamp(28px,4vw,40px)">Request an API key</h1>
+  <p class="mute" style="margin:6px 0 4px">Pick a request from Table B to fill the form, or start blank.</p>
+  <div class="scen" id="scen"></div>
+  <div class="grid2">
+    <div class="card" id="reqMain"></div>
+    <aside class="card route" id="reqSide"></aside>
+  </div>
+</section>
+
+<style>
+.slack{display:grid;grid-template-columns:240px minmax(0,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden;min-height:620px}
+@media(max-width:760px){.slack{grid-template-columns:minmax(0,1fr)}}
+.sb{background:light-dark(#3f0e40,#1a0b1b);color:#e9dcea;padding:14px 10px}
+.sb h3{font-size:16px;color:#fff;padding:4px 8px 12px}
+.sb p{font-size:13px;opacity:.7;margin:12px 8px 6px}
+.sb button{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;padding:8px 10px;border-radius:6px;font-size:15px;min-height:44px}
+.sb button[aria-pressed=true]{background:#1164a3;color:#fff}
+.sb button small{display:block;font-size:12px;opacity:.75}
+.chan{padding:0;display:flex;flex-direction:column}
+.chan .ch{padding:12px 18px;border-bottom:1px solid var(--line);font-weight:700}
+.msgs{padding:18px;flex:1}
+.msg{display:flex;gap:12px}
+.ava{width:38px;height:38px;border-radius:8px;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:700;flex:none;font-family:"Inter Tight"}
+.msg .who{font-weight:700}.msg .who small{font-weight:400;color:var(--mute);margin-left:6px}
+.blk{border-left:4px solid var(--line);padding:6px 0 6px 12px;margin:10px 0}
+.blk.warn{border-color:var(--amb)}.blk.risk{border-color:var(--red)}.blk.good{border-color:var(--ok)}
+.kv{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 12px;font-size:15px}
+@media(max-width:500px){.kv{grid-template-columns:minmax(0,1fr)}.kv dt{margin-top:6px}}
+.kv dt{color:var(--mute)}.kv dd{margin:0}
+.reasons{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.reasons button{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px;min-height:36px;font-size:14px}
+.reasons button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<section id="v-approve" hidden>
+  <h1 style="font-size:clamp(28px,4vw,40px)">The person who decides</h1>
+  <p class="mute" style="margin:6px 0 16px">Approvals arrive as a Slack message with everything needed to decide in one place. Switch between approvers on the left.</p>
+  <div class="slack">
+    <div class="sb" id="sb"></div>
+    <div class="chan" id="chan"></div>
+  </div>
+</section>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:18px 0}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:14px;text-align:left;background:var(--bg)}
+.kpi[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.kpi b{display:block;font-family:"Inter Tight",Inter,sans-serif;font-size:34px;line-height:1}
+.kpi span{font-size:14px;color:var(--mute)}
+.kpi.r b{color:var(--red)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.filters select,.filters input{width:auto;min-width:150px;flex:1 1 150px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top;font-size:15px}
+th{font-size:13px;color:var(--mute);font-weight:600}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--panel)}
+td .nm{font-weight:600}
+.off td{opacity:.45}
+.drawer{position:fixed;inset:0;background:rgb(0 0 0 / .35);display:flex;justify-content:flex-end;z-index:20}
+.drawer>div{background:var(--bg);width:min(520px,100%);height:100%;overflow-y:auto;padding:22px}
+.modal{position:fixed;inset:0;background:rgb(0 0 0 / .45);display:grid;place-items:center;z-index:30;padding:16px}
+.modal>div{background:var(--bg);width:min(640px,100%);max-height:92vh;overflow-y:auto;border-radius:14px;padding:22px}
+.email{border:1px solid var(--line);border-radius:10px;padding:16px;font-size:15px;margin:12px 0}
+.email .hd{font-size:14px;color:var(--mute);border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:12px}
+.email .hd b{color:var(--ink)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;z-index:40;max-width:90vw;font-size:15px}
+</style>
+<section id="v-dashboard" hidden>
+  <h1 style="font-size:clamp(28px,4vw,40px)" id="dashTitle">19 of 32 keys have no known purpose</h1>
+  <p class="mute" style="margin:6px 0 0">Every key at Kestrel, who owns it and when it was last used. Used by the security team, tool admins and managers. Inventory as of 22 Dec 2026.</p>
+  <div class="kpis" id="kpis"></div>
+  <div class="filters">
+    <input type="text" id="q" placeholder="Search key, person or purpose" aria-label="Search">
+    <select id="fTool" aria-label="Tool"></select>
+    <select id="fAcc" aria-label="Access level"><option value="">All access levels</option><option>Read-only</option><option>Write</option><option>Read-write</option><option>Admin</option></select>
+  </div>
+  <p class="small mute" id="count"></p>
+  <div class="scroll"><table class="stack" id="tbl"><thead><tr><th>Key</th><th>Tool</th><th>Purpose</th><th>Access</th><th>Owner</th><th>Last active</th><th>Flags</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+</main>
+<div id="layer"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SNAP=Date.UTC(2026,11,22);
+const days=d=>Math.round((SNAP-Date.parse(d))/864e5);
+const fmt=d=>new Date(d+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+const toast=t=>{const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.append(e);setTimeout(()=>e.remove(),3200)};
+
+/* HR directory (assumption: known for every employee) */
+const MGR={'Platform':'Daniel Kim','Backend':'Laura Fischer','Data':'Sanjay Rao','SRE':'Fatima Zahra','DevOps':'Fatima Zahra','Support Engineering':'Grace Liu','Growth':'Mark Evans','Sales Ops':'Rachel Moore','Billing Engineering':'Victor Hughes','IT':'Paul Grant'};
+const ADMINS={'Slack':['Omar Haddad'],'GitHub':['Arjun Mehta','Ravi Shankar'],'Salesforce (CRM)':['Tom Becker'],'AWS':['Ravi Shankar','Kenji Watanabe'],'Jira':['Omar Haddad'],'Zendesk':['Hannah Okafor'],'Datadog':['Kenji Watanabe'],'Snowflake':['Diego Alvarez'],'Stripe':['Mei Chen'],'Google Workspace':['Omar Haddad'],'PagerDuty':['Kenji Watanabe']};
+const PEOPLE={
+ priya:{name:'Priya Nair',role:'Data analyst',team:'Data',project:'Customer insights'},
+ sara:{name:'Sara Lin',role:'Senior platform engineer',team:'Platform',project:'Developer tooling'},
+ ananya:{name:'Ananya Iyer',role:'Backend engineer',team:'Backend',project:'Payments service'},
+ ravi:{name:'Ravi Shankar',role:'Site reliability engineer (on call)',team:'SRE',project:'Production reliability'}
+};
+
+/* Table A */
+const A=[
+['K-001','deploy-notifier','Slack','Posts deploy alerts from CI to #deploys','Write','Arjun Mehta','Platform','Yes','Arjun Mehta','2026-12-22','alerts','#deploys','CI deploy pipeline','Same job as K-017'],
+['K-002','sfdc-dashboard-sync','Salesforce (CRM)','Probably feeds the sales dashboard','Admin','Elena Rossi','Data','No','','2026-12-21','dash','opportunities','Sales pipeline dashboard in Looker','Only reads Opportunity data but has full admin'],
+['K-003','ci-build-token','GitHub','Unknown','Read-write','Ben Carter','Platform','No','','2026-12-22','','all repos','Main build pipeline: every merge to main','Production builds stop if turned off'],
+['K-004','jira-auto-ticket','Jira','Opens Jira tickets from Zendesk escalations','Read-write','Hannah Okafor','Support Engineering','Yes','Hannah Okafor','2026-12-22','sync','SUP, ENG','Zendesk escalation workflow',''],
+['K-005','zendesk-export','Zendesk','Unknown','Read-only','Chris Walsh','Backend','No','','2025-09-03','','all tickets','None found','Can read customer data'],
+['K-006','aws-ops-key','AWS','Unknown','Admin','Marcus Hill','DevOps','No','','2026-11-30','','prod account','Unknown; used about weekly','Full admin on production'],
+['K-007','standup-bot','Slack','Unknown','Write','Lucia Romero','Growth','Yes','','2026-12-19','','#team-*','None found','Creator not yet asked'],
+['K-008','dependabot-automerge','GitHub','Auto-merges minor dependency updates','Read-write','Sara Lin','Platform','Yes','Sara Lin','2026-12-20','auto','all repos','Dependency update workflow',''],
+['K-009','dd-api-key-legacy','Datadog','Unknown','Write','Marcus Hill','DevOps','No','','2026-02-14','','metrics','None found',''],
+['K-010','looker_svc','Snowflake','Looker reads analytics tables for company dashboards','Read-only','Diego Alvarez','Data','Yes','Diego Alvarez','2026-12-22','dash','ANALYTICS','About 120 Looker dashboards',''],
+['K-011','stripe-billing-sync','Stripe','Syncs subscription status from Stripe to Salesforce','Read-write','Mei Chen','Billing Engineering','Yes','Mei Chen','2026-12-22','sync','subscriptions','Nightly billing sync','Revenue reporting depends on it'],
+['K-012','sfdc-event-leads','Salesforce (CRM)','Probably imports leads from events','Read-write','Aisha Khan','Sales Ops','No','','2026-03-30','sync','leads','None found',''],
+['K-013','gws-directory-reader','Google Workspace','Syncs the employee list to the onboarding tool','Read-only','Omar Haddad','IT','Yes','Omar Haddad','2026-12-22','sync','directory','Onboarding and offboarding tool',''],
+['K-014','repo-stats-script','GitHub','Pulls weekly repo activity stats','Admin','Jake Turner','Backend','Yes','Jake Turner','2026-12-15','dash','organisation','Weekly engineering metrics report','Only needs read access; has org admin'],
+['K-015','s3-reports-upload','AWS','Unknown','Write','Priya Nair','Data','Yes','','2026-12-20','','kestrel-reports','None found','Creator not yet asked'],
+['K-016','jira-sync-old','Jira','Unknown','Admin','Chris Walsh','Backend','No','','2025-11-18','','all projects','None found',''],
+['K-017','ci-deploy-alerts','Slack','Probably posts deploy alerts','Write','Kenji Watanabe','SRE','Yes','','2026-12-22','alerts','#deploys','CI deploy pipeline (same messages as K-001)','Same job as K-001'],
+['K-018','dd-app-key-kenji','Datadog','Unknown','Read-write','Kenji Watanabe','SRE','Yes','','2026-12-10','','dashboards','None found','Creator not yet asked'],
+['K-019','etl_admin','Snowflake','Unknown','Admin','Elena Rossi','Data','No','','2026-12-22','','warehouse','Probably the nightly data loads','Used daily; full admin'],
+['K-020','announce-bot','Slack','Unknown','Write','it-admin@ (shared login)','IT','Unknown','','2026-05-02','','#general','None found','No named creator'],
+['K-021','kestrel-api-deploy-key','GitHub','Unknown','Read-write','Ben Carter','Platform','No','','2025-12-20','','kestrel-api','None found',''],
+['K-022','sfdc-cs-health','Salesforce (CRM)','Unknown','Read-only','Hannah Okafor','Support Engineering','Yes','','2026-12-21','','accounts, cases','None found','Creator not yet asked'],
+['K-023','lambda-image-resize','AWS','Unknown','Read-write','Jake Turner','Backend','Yes','','2026-12-22','','kestrel-uploads','Unknown; heavy daily traffic','Creator not yet asked'],
+['K-024','zendesk-urgent-alerts','Zendesk','Posts urgent tickets to #support-urgent','Read-write','Hannah Okafor','Support Engineering','Yes','Hannah Okafor','2026-12-22','alerts','#support-urgent','Support on-call alerts',''],
+['K-025','sales-wins-bot','Slack','Probably announces closed deals','Write','Tom Becker','Sales Ops','Yes','','2026-12-18','alerts','#sales-wins','None found',''],
+['K-026','gh-terraform','GitHub','Unknown','Admin','Ravi Shankar','SRE','Yes','','2026-12-21','','infra-*','None found','Expires 10 Jan 2027'],
+['K-027','test-key-diego','AWS','Unknown','Read-write','Diego Alvarez','Data','Yes','','2025-04-02','','all S3 buckets','None found','Test key with broad access'],
+['K-028','jira-reporting','Jira','Unknown','Read-only','Lucia Romero','Growth','Yes','','2026-01-12','','all projects','None found',''],
+['K-029','incident-bot','Slack','Opens an incident channel when an alert fires','Write','Ravi Shankar','SRE','Yes','Ravi Shankar','2026-12-17','alerts','incident channels','Incident response process',''],
+['K-030','aisha-test','Salesforce (CRM)','Unknown','Admin','Aisha Khan','Sales Ops','No','','2025-07-01','','everything','None found',''],
+['K-031','cost-explorer-read','AWS','Unknown','Read-only','Omar Haddad','IT','Yes','','2026-12-01','','billing','None found','Creator not yet asked'],
+['K-032','repo-mirror','GitHub','Unknown','Read-only','Marcus Hill','DevOps','No','','2026-12-22','','all repos','Copies all repos daily to an unknown destination','Nobody knows where the code goes']
+];
+const EXP={'K-004':'10 Feb 2027','K-026':'10 Jan 2027'};
+const KEYS=A.map(r=>({exp:EXP[r[0]]||'Never',id:r[0],name:r[1],tool:r[2],purpose:r[3],access:r[4],creator:r[5],team:r[6],here:r[7],owner:r[8],last:r[9],cat:r[10],target:r[11],deps:r[12],note:r[13],status:'Active',isNew:false}));
+const flags=k=>{const f=[];const d=k.last?days(k.last):0;
+ if(k.isNew)f.push(['New, via request','p-ok']);
+ if(k.status==='Turned off')return[['Turned off','']];
+ if(k.here==='No'&&d<=30)f.push(['Creator left, still in use','p-red']);else if(k.here==='No')f.push(['Creator left','p-amb']);else if(k.here==='Unknown')f.push(['No named creator','p-amb']);
+ if(k.purpose==='Unknown')f.push(['Purpose unknown','p-amb']);
+ if(d>180)f.push(['Unused 6+ months','p-amb']);
+ if(k.access==='Admin')f.push(['Admin','p-red']);
+ if(k.id==='K-001'||k.id==='K-017')f.push(['Same job as another key','p-blue']);
+ return f};
+
+/* Request flow */
+const PURPOSES=[['dash','Dashboard or report (reads data)','read'],['alerts','Alerts or notifications (posts messages)','write'],['sync','Sync data between tools','write'],['auto','Automation or CI/CD','write'],['fix','Fix a production issue (urgent)','write'],['other','Something else','read']];
+const PNAME=Object.fromEntries(PURPOSES.map(p=>[p[0],p[1]]));
+const LV={read:0,write:1,admin:2};
+const ACC=[['read','Read-only','Approved instantly'],['write','Write','Your manager approves, same day'],['admin','Admin','Tool admin decides, ~1 working day']];
+const MAXDUR={read:['30 days','90 days','6 months','1 year'],write:['30 days','90 days','6 months'],admin:['7 days','30 days','90 days']};
+const SCEN={
+ R1:{t:'R-01 · Routine',s:'Read-only Zendesk key for a dashboard',who:'priya',tool:'Zendesk',purpose:'dash',target:'Ticket counts and satisfaction scores',usedBy:'Looker (refreshes every 6 hours)',access:'read',dur:'6 months',reason:'Weekly customer satisfaction dashboard for the support leads'},
+ R2:{t:'R-02 · Broad access',s:'Organisation admin in GitHub',who:'sara',tool:'GitHub',purpose:'auto',target:'All 180 repos (organisation)',usedBy:'Platform automation (GitHub Actions, weekly)',access:'admin',dur:'90 days',reason:'Apply the same branch-protection rules to all repos'},
+ R3:{t:'R-03 · Already exists',s:'Slack deploy alerts to #deploys',who:'ananya',tool:'Slack',purpose:'alerts',target:'#deploys',usedBy:'CI deploy pipeline',access:'write',dur:'6 months',reason:'Deploy alerts for the new payments-service'},
+ R4:{t:'R-04 · Urgent',s:'PagerDuty key, production down, 2:47 AM',who:'ravi',tool:'PagerDuty',purpose:'fix',target:'Events API, one service (Datadog alerts)',usedBy:'Datadog alert routing',access:'write',dur:'Temporary',reason:'Datadog alerts are not reaching PagerDuty, so on-call is not being paged. The old key was turned off in Thursday\'s cleanup.',urgent:true,incident:'INC-2291'},
+ blank:{t:'Blank form',s:'Start from scratch as Priya',who:'priya',tool:'',purpose:'',target:'',usedBy:'',access:'read',dur:'90 days',reason:''}
+};
+let R={scen:'R1',step:1,...structuredClone(SCEN.R1),choice:null,narrow:false};
+let nextKey=33;
+const newKeys={};
+
+const route=s=>{const p=PEOPLE[s.who],m=MGR[p.team],ad=(ADMINS[s.tool]||['the tool admin'])[0];
+ if(s.purpose==='fix'&&s.urgent)return{kind:'urgent',head:'Temporary key now',who:'No one has to approve now',time:'Instant',then:`Lasts until the end of the next working day. ${m} (manager) and ${ad} (tool admin) review it then.`};
+ if(s.access==='read')return{kind:'read',head:'Approved instantly',who:'No approval needed',time:'Under a minute',then:`${ad} (tool admin) is told and can turn it off.`};
+ if(s.access==='write')return{kind:'write',head:`${m} approves`,who:`${m}, your manager, in Slack`,time:'Same working day',then:`${ad} (tool admin) is told once it is approved.`};
+ return{kind:'admin',head:`${ad} decides`,who:`${ad}, ${s.tool} admin, in Slack`,time:'About 1 working day',then:`Security and ${m} (manager) are told. Admin keys last 90 days at most.`}};
+
+const checks=s=>{const out=[],p=PEOPLE[s.who];
+ out.push(['ok',`From the HR directory: ${p.role}, ${p.team} team, project ${p.project}. Manager: ${MGR[p.team]}.`]);
+ const tgt=s.target.toLowerCase();
+ const same=KEYS.filter(k=>k.status==='Active'&&k.tool===s.tool&&k.cat&&k.cat===s.purpose&&k.target&&tgt.includes(k.target.toLowerCase()));
+ const similar=KEYS.filter(k=>k.status==='Active'&&k.tool===s.tool&&k.access==='Admin'&&s.access==='admin'&&k.target&&tgt.includes(k.target.toLowerCase()));
+ const rec=(PURPOSES.find(x=>x[0]===s.purpose)||[])[2]||'read';
+ if(same.length)out.push(['dup',same]);else out.push(['ok','No active key already does this job.']);
+ if(similar.length)out.push(['info',`${similar.map(k=>k.id+' ('+k.name+')').join(', ')} already has admin in ${s.tool}, for a different job.`]);
+ if(!s.narrow&&LV[s.access]>LV[rec]&&s.purpose!=='fix')out.push(['over',rec]);
+ if(s.urgent)out.push(['ok',`${p.name} is on call right now (on-call rota). Incident ${s.incident||'—'} is linked.`]);
+ return out};
+
+const scenBar=()=>$('#scen').innerHTML=Object.entries(SCEN).map(([k,v])=>`<button data-sc="${k}" aria-pressed="${R.scen===k}"><b>${esc(v.t)}</b><span>${esc(v.s)}</span></button>`).join('');
+
+const side=()=>{const r=route(R);const steps=['Request','Checks','Outcome'];
+ $('#reqSide').innerHTML=`<h3>What happens next</h3>
+ <p class="small mute" style="margin:0">Updates as you fill in the form.</p>
+ <div class="big">${esc(r.time)}</div>
+ <p style="margin:0 0 8px"><b>${esc(r.head)}</b><br><span class="small">${esc(r.who)}</span></p>
+ <p class="small mute">${esc(r.then)}</p>
+ <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+ <p class="small" style="margin:0 0 6px"><b>Every key gets</b></p>
+ <ul class="small" style="margin:0;padding-left:18px"><li>You as owner, ${esc(MGR[PEOPLE[R.who].team])} as backup owner</li><li>An end date, with a reminder 14 days before</li><li>A purpose everyone can see on the dashboard</li></ul>`;
+ return steps};
+
+const form=()=>{const p=PEOPLE[R.who];
+ return `<div class="steps"><span class="on">1 · Request</span><span>2 · Checks</span><span>3 · Outcome</span></div>
+ <div class="me"><div><small>Requester</small>${esc(p.name)}</div><div><small>Role</small>${esc(p.role)}</div><div><small>Team · manager</small>${esc(p.team)} · ${esc(MGR[p.team])}</div><div><small>Project</small>${esc(p.project)}</div></div>
+ <p class="small mute" style="margin:-10px 0 0">Filled in from the HR directory. Nothing to type.</p>
+ <label class="f" for="fTool2">Which tool?</label>
+ <select id="fTool2"><option value="">Choose a tool</option>${Object.keys(ADMINS).map(t=>`<option ${t===R.tool?'selected':''}>${esc(t)}</option>`).join('')}</select>
+ <label class="f" for="fPur">What is it for?</label>
+ <select id="fPur"><option value="">Choose a purpose</option>${PURPOSES.map(x=>`<option value="${x[0]}" ${x[0]===R.purpose?'selected':''}>${esc(x[1])}</option>`).join('')}</select>
+ ${R.purpose==='fix'?`<div class="urg"><label><input type="checkbox" id="fUrg" ${R.urgent?'checked':''}> I'm on call and production is broken right now</label><label class="f" for="fInc" style="margin-top:10px">Incident link or ID</label><input type="text" id="fInc" value="${esc(R.incident||'')}" placeholder="e.g. INC-2291"></div>`:''}
+ <label class="f" for="fTgt">What will it touch? <small>channel, repo, project or data</small></label>
+ <input type="text" id="fTgt" value="${esc(R.target)}" placeholder="e.g. #deploys">
+ <label class="f" for="fUse">What will use the key? <small>script, service or tool</small></label>
+ <input type="text" id="fUse" value="${esc(R.usedBy)}" placeholder="e.g. Looker dashboard">
+ <label class="f">How much access?</label>
+ <div class="acc">${ACC.map(a=>`<label><input type="radio" name="acc" value="${a[0]}" id="acc-${a[0]}" ${R.access===a[0]?'checked':''}>${a[1]}<small>${a[2]}</small></label>`).join('')}</div>
+ ${R.purpose&&LV[R.access]>LV[(PURPOSES.find(x=>x[0]===R.purpose)||[])[2]]&&R.purpose!=='fix'?`<p class="small" style="color:var(--amb);margin:6px 0 0">Most keys for this purpose need less access. You'll be asked why on the next step.</p>`:''}
+ ${R.purpose==='fix'&&R.urgent?'':`<label class="f" for="fDur">For how long?</label>
+ <select id="fDur">${MAXDUR[R.access].map(d=>`<option ${d===R.dur?'selected':''}>${d}</option>`).join('')}</select>
+ <p class="small mute" style="margin:6px 0 0">No "forever" keys. You can renew with one click before it ends.</p>`}
+ <label class="f" for="fWhy">Anything else the approver should know? <small>one line</small></label>
+ <textarea id="fWhy">${esc(R.reason)}</textarea>
+ <div class="row" style="margin-top:18px"><button class="btn pri" id="toChecks" ${R.tool&&R.purpose&&R.target?'':'disabled'}>Check and submit</button><span class="small mute">Takes about 2 minutes.</span></div>`};
+
+const checkView=()=>{const cs=checks(R);let blocking=false;
+ const body=cs.map(([t,v])=>{
+  if(t==='dup'){blocking=blocking||!R.choice;return `<div class="alert" data-k="dup"><h3>${v.length} key${v.length>1?'s':''} already do${v.length>1?'':'es'} this</h3>
+   <p style="margin:0" class="small">${v.length>1?'Both post':'It posts'} to ${esc(R.target)} from the same pipeline. A new key would be the third.</p>
+   ${v.map(k=>`<div class="keymini"><b>${k.id} · ${esc(k.name)}</b> · ${esc(k.access)} · used ${days(k.last)===0?'today':days(k.last)+' days ago'}<br><span class="mute">Owner: ${esc(k.owner||'not recorded')} · created by ${esc(k.creator)}</span></div>`).join('')}
+   <div class="opt">
+    <button class="btn ${R.choice==='reuse'?'pri':''}" data-ch="reuse">Add my service to K-001's pipeline (no new key). We ask ${esc(v[0].owner||v[0].creator)} for you.</button>
+    <button class="btn ${R.choice==='new'?'pri':''}" data-ch="new">I still need my own key. My manager will see these keys.</button>
+   </div></div>`}
+  if(t==='over'){blocking=blocking||!R.choice2;const narrow=R.tool==='GitHub'?'Repository administration: write (changes repo settings only)':'Write access';
+   return `<div class="alert" data-k="over"><h3>Most automation keys don't need admin</h3>
+   <p class="small" style="margin:0">Admin in ${esc(R.tool)} can add or remove people, delete repos and change org settings. Your purpose usually needs:</p>
+   <div class="keymini"><b>${esc(narrow)}</b><br><span class="mute">Your manager approves this the same day instead of a tool admin review.</span></div>
+   <div class="opt"><button class="btn ${R.choice2==='narrow'?'pri':''}" data-c2="narrow">Switch to the narrower access</button><button class="btn ${R.choice2==='keep'?'pri':''}" data-c2="keep">Keep admin. The tool admin decides.</button></div></div>`}
+  const icon={ok:['✓','var(--ok)'],info:['i','var(--blue)']}[t];
+  return `<ul class="chk"><li><i style="color:${icon[1]}">${icon[0]}</i><span>${esc(v)}</span></li></ul>`}).join('');
+ const r=route(R);
+ return `<div class="steps"><span>1 · Request</span><span class="on">2 · Checks</span><span>3 · Outcome</span></div>
+ <h2 style="font-size:24px;margin-bottom:12px">Quick checks</h2>${body}
+ <div class="card" style="background:var(--panel);border:0"><b>${esc(r.head)}</b> · <span class="small">${esc(r.time)}</span></div>
+ <div class="row" style="margin-top:18px"><button class="btn" id="back">Back</button><button class="btn pri" id="submit" ${blocking?'disabled':''}>${R.choice==='reuse'?'Ask the owner':'Submit request'}</button></div>`};
+
+const outcome=()=>{const p=PEOPLE[R.who],m=MGR[p.team],r=route(R),ad=(ADMINS[R.tool]||['tool admin'])[0];let icon,head,sub,tl;
+ const kid=newKeys[R.scen];
+ if(R.choice==='reuse'){icon='✓';head='No new key needed';sub=`payments-service runs on the same CI pipeline that already posts with K-001. We've asked Arjun Mehta (owner of K-001) to add it. You'll get a Slack message when it's live.`;
+  tl=[['done','Request sent','Just now'],['done','Matched to K-001 (deploy-notifier)','Duplicate avoided'],['now','Arjun Mehta adds payments-service to the pipeline','Usually within a day'],['','K-017 flagged to security as a duplicate','Cleanup queue']]}
+ else if(r.kind==='urgent'){icon='!';head=`Temporary key ${kid} is ready`;sub=`Issued Sat 30 Jan, 2:48 AM. It works until Mon 1 Feb, 6:00 PM. ${m} and ${ad} review it on Monday and decide whether to keep it or let it end.`;
+  tl=[['done','Requested at 2:47 AM','Incident '+(R.incident||'')],['done','On-call checked against the rota','Automatic'],['done',`Key ${kid} delivered`,'1 minute after the request'],['now',`${m} and ${ad} review`,'Mon 1 Feb'],['','Ends automatically if not kept','Mon 1 Feb, 6:00 PM']]}
+ else if(r.kind==='read'){icon='✓';head=`Key ${kid} is ready`;const end={'30 days':'11 Feb 2027','90 days':'12 Apr 2027','6 months':'12 Jul 2027','1 year':'12 Jan 2028'}[R.dur]||'12 Jul 2027';sub=`Approved instantly because it is read-only. You own it, ${m} is the backup owner, and it ends on ${end}.`;
+  tl=[['done','Requested','Just now'],['done','Checks passed','Read-only, no matching key'],['done',`Key ${kid} delivered`,'Under a minute'],['done',`${ad} (${R.tool} admin) told`,'Slack message'],['','Renewal reminder','14 days before it ends']]}
+ else{const narrow=R.choice2==='narrow';icon='…';head=r.kind==='write'?`Waiting for ${m}`:`Waiting for ${ad}`;
+  sub=r.kind==='write'?`${m} got a Slack message and usually answers the same day.${narrow?' You switched to narrower access, so no tool admin review is needed.':''}`:`${ad} (${R.tool} admin) got a Slack message with the details. Security and ${m} have been told.`;
+  tl=[['done','Requested','Just now'],['done','Checks done',R.choice==='new'?'Manager will see K-001 and K-017':'No problems found'],['now',r.kind==='write'?`${m} approves`:`${ad} decides`,r.kind==='write'?'Same working day':'About 1 working day'],['','Key delivered and added to the dashboard','After approval']]}
+ return `<div class="steps"><span>1 · Request</span><span>2 · Checks</span><span class="on">3 · Outcome</span></div>
+ <div class="result"><div class="ic" aria-hidden="true">${icon}</div><div><div class="big">${esc(head)}</div><p style="margin:8px 0 0">${esc(sub)}</p></div></div>
+ <ol class="tl">${tl.map(t=>`<li class="${t[0]}"><span class="dot"></span><b>${esc(t[1])}</b><span class="small mute">${esc(t[2])}</span></li>`).join('')}</ol>
+ <div class="row"><button class="btn" id="again">Try another request</button>${R.scen!=='blank'&&R.choice!=='reuse'?`<a class="btn pri" href="#approve" style="text-decoration:none;display:inline-flex;align-items:center" id="seeAppr">${r.kind==='urgent'?'See Monday\'s review':r.kind==='read'?'See the tool admin\'s message':'See the approver\'s screen'}</a>`:''}${kid?`<a class="btn" href="#dashboard" style="text-decoration:none;display:inline-flex;align-items:center;color:var(--ink)">See it on the dashboard</a>`:''}</div>`};
+
+const doSubmit=()=>{const r=route(R);
+ if(R.choice!=='reuse'&&(r.kind==='read'||r.kind==='urgent')&&!newKeys[R.scen]){const id='K-0'+(nextKey++);newKeys[R.scen]=id;const p=PEOPLE[R.who];
+  KEYS.unshift({id,name:R.scen==='R4'?'pagerduty-datadog-temp':R.scen==='R1'?'zendesk-csat-looker':R.tool.toLowerCase().split(' ')[0]+'-'+R.purpose+'-key',tool:R.tool,purpose:PNAME[R.purpose]+': '+R.target,access:R.access==='read'?'Read-only':'Write',creator:p.name,team:p.team,here:'Yes',owner:p.name,last:'2026-12-22',cat:R.purpose,target:R.target,deps:R.usedBy,note:R.scen==='R4'?'Temporary; review Mon 1 Feb':'Approved instantly (read-only)',status:'Active',isNew:true,exp:R.scen==='R4'?'1 Feb 2027, 6:00 PM':'12 Jul 2027'});renderDash()}
+ R.step=3;renderReq()};
+const renderReq=()=>{scenBar();side();$('#reqMain').innerHTML=R.step===1?form():R.step===2?checkView():outcome();renderNotes()};
+
+const setScen=k=>{R={scen:k,step:1,...structuredClone(SCEN[k]),choice:null,choice2:null,narrow:false};if(!R.urgent)R.urgent=false;renderReq()};
+
+$('#v-request').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.sc)return setScen(b.dataset.sc);
+ if(b.id==='toChecks'){R.step=2;R.choice=null;R.choice2=null;R.narrow=false;return renderReq()}
+ if(b.id==='back'){R.step=1;return renderReq()}
+ if(b.dataset.ch){R.choice=b.dataset.ch;return renderReq()}
+ if(b.dataset.c2){R.choice2=b.dataset.c2;if(R.choice2==='narrow'){R.access='write';R.narrow=true;R.dur='90 days'}return renderReq()}
+ if(b.id==='submit')return doSubmit();
+ if(false){const r=route(R);
+  if(R.choice!=='reuse'&&(r.kind==='read'||r.kind==='urgent')&&!newKeys[R.scen]){const id='K-0'+(nextKey++);newKeys[R.scen]=id;const p=PEOPLE[R.who];
+   KEYS.unshift({id,name:R.scen==='R4'?'pagerduty-datadog-temp':R.scen==='R1'?'zendesk-csat-looker':R.tool.toLowerCase().split(' ')[0]+'-'+R.purpose+'-key',tool:R.tool,purpose:PNAME[R.purpose]+': '+R.target,access:R.access==='read'?'Read-only':'Write',creator:p.name,team:p.team,here:'Yes',owner:p.name,last:'2026-12-22',cat:R.purpose,target:R.target,deps:R.usedBy,note:R.scen==='R4'?'Temporary; review Mon 1 Feb':'Approved instantly (read-only)',status:'Active',isNew:true});renderDash()}
+  R.step=3;return renderReq()}
+ if(b.id==='again'){const o=['R1','R2','R3','R4','blank'];return setScen(o[(o.indexOf(R.scen)+1)%4])}});
+$('#v-request').addEventListener('change',e=>{const t=e.target;if(!['fTool2','fPur','fUrg','fDur'].includes(t.id)&&t.name!=='acc')return;
+ if(t.id==='fTool2')R.tool=t.value;
+ if(t.id==='fPur'){R.purpose=t.value;R.urgent=t.value==='fix'}
+ if(t.id==='fUrg')R.urgent=t.checked;
+ if(t.name==='acc'){R.access=t.value;if(!MAXDUR[R.access].includes(R.dur))R.dur=MAXDUR[R.access].at(-1)}
+ if(t.id==='fDur')R.dur=t.value;
+ renderReq()});
+$('#v-request').addEventListener('input',e=>{const t=e.target,m={fTgt:'target',fUse:'usedBy',fWhy:'reason',fInc:'incident'}[t.id];if(m){R[m]=t.value;const b=$('#toChecks');if(b)b.disabled=!(R.tool&&R.purpose&&R.target)}});
+
+/* Approver (Slack) */
+const AP=[
+ {id:'arjun',name:'Arjun Mehta',sub:'GitHub admin · R-02',ini:'AM',kind:'decide',req:'Sara Lin',title:'Admin key request: GitHub',
+  you:'You are a GitHub admin, so you decide admin requests for GitHub.',
+  kv:[['Requester','Sara Lin · Senior platform engineer'],['Team · project','Platform · Developer tooling'],['Manager','Daniel Kim (told)'],['Tool','GitHub'],['Access asked','Organisation admin (admin:org)'],['Purpose','Automation or CI/CD'],['Will touch','All 180 repos (organisation)'],['Used by','Platform automation (GitHub Actions, weekly)'],['For how long','90 days (the most for admin)'],['Reason','Apply the same branch-protection rules to all repos']],
+  checks:[['risk','Admin lets this key add or remove members and delete repos. The job only changes repo settings.'],['warn','K-014 (repo-stats-script) already has org admin. This would be the second.'],['good','Role and project fit the request. Sara owns 1 other key (K-008), used 2 days ago.']],
+  acts:[['narrow','Approve with narrower access','pri','Repository administration: write'],['approve','Approve as asked',''],['decline','Decline','danger']],
+  reasons:['Use narrower access','Use an existing key','Need more detail','Not a Kestrel need']},
+ {id:'laura',name:'Laura Fischer',sub:'Manager · R-03',ini:'LF',kind:'decide',req:'Ananya Iyer',title:'Write key request: Slack',
+  you:'You are Ananya\'s manager. Write keys need your OK. This is the case where Ananya still asks for her own key.',
+  kv:[['Requester','Ananya Iyer · Backend engineer'],['Team · project','Backend · Payments service'],['Tool','Slack'],['Access asked','Write: post messages'],['Purpose','Alerts or notifications'],['Will touch','#deploys'],['Used by','CI deploy pipeline'],['For how long','6 months'],['Reason','Deploy alerts for the new payments-service']],
+  checks:[['warn','#deploys already gets deploy alerts from K-001 (Arjun Mehta, used today) and K-017 (Kenji Watanabe). Ananya saw this and still asked.'],['good','Posts to one channel only. No customer data.']],
+  acts:[['approve','Approve','pri'],['decline','Decline','danger']],
+  reasons:['Use K-001 instead','Need more detail','Not needed']},
+ {id:'fatima',name:'Fatima Zahra',sub:'Manager · R-04 review',ini:'FZ',kind:'review',req:'Ravi Shankar',title:'Review an urgent key (issued Saturday)',
+  you:'Ravi got a temporary key during an incident while you were away. Decide what happens to it.',
+  kv:[['Requester','Ravi Shankar · Site reliability engineer (on call)'],['Incident','INC-2291: Datadog alerts not reaching PagerDuty'],['Tool','PagerDuty'],['Access','Write: send alerts to one service'],['Issued','Sat 30 Jan, 2:48 AM (1 minute after the request)'],['Ends','Mon 1 Feb, 6:00 PM unless kept'],['Also reviewing','Kenji Watanabe (PagerDuty admin)']],
+  checks:[['good','Ravi was on call when he asked. Incident is linked.'],['good','Paging has worked again since the key was issued.'],['warn','The old key was turned off in Thursday\'s cleanup without anyone knowing alerting depended on it.']],
+  acts:[['keep','Keep it for 90 days','pri'],['expire','Let it end on Monday',''],['decline','Turn it off now','danger']],
+  reasons:['No longer needed','Should be a different setup','Other']},
+ {id:'hannah',name:'Hannah Okafor',sub:'Zendesk admin · R-01 FYI',ini:'HO',kind:'fyi',req:'Priya Nair',title:'FYI: read-only Zendesk key issued',
+  you:'Read-only keys are approved instantly. You are told so you can step in if something looks wrong.',
+  kv:[['Requester','Priya Nair · Data analyst'],['Team · manager','Data · Sanjay Rao'],['Tool','Zendesk'],['Access','Read-only: ticket counts and satisfaction scores'],['Used by','Looker (refreshes every 6 hours)'],['Ends','12 Jul 2027']],
+  checks:[['good','Read-only. No ticket text or customer messages.'],['good','No other active key does this. K-005 can read all tickets but hasn\'t been used in 475 days and is in the cleanup queue.']],
+  acts:[['ok','Looks fine','pri'],['decline','Turn it off','danger']],
+  reasons:['Too much access','Should use another key','Other']}
+];
+const AS={};let curAp='arjun',declining=null;
+const renderAp=()=>{
+ $('#sb').innerHTML=`<h3>Kestrel</h3><p>Direct messages from Kestrel Keys</p>${AP.map(a=>`<button data-ap="${a.id}" aria-pressed="${a.id===curAp}">${esc(a.name)}<small>${esc(a.sub)}${AS[a.id]?' · done':''}</small></button>`).join('')}`;
+ const a=AP.find(x=>x.id===curAp),st=AS[a.id];
+ const res=st?`<div class="blk ${st.cls}"><b>${esc(st.head)}</b><br><span class="small">${esc(st.sub)}</span></div>`:'';
+ $('#chan').innerHTML=`<div class="ch">Kestrel Keys <span class="mute small" style="font-weight:400">· app · viewing as ${esc(a.name)}</span></div>
+ <div class="msgs"><div class="msg"><div class="ava">KK</div><div style="flex:1">
+  <div class="who">Kestrel Keys<small>${a.id==='fatima'?'Mon 9:00 AM':'Today'}</small></div>
+  <div style="font-size:18px;font-weight:700;margin-top:4px">${esc(a.title)}</div>
+  <p class="small mute" style="margin:4px 0">${esc(a.you)}</p>
+  <div class="blk"><dl class="kv">${a.kv.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>
+  <div class="chk-h" style="font-weight:700;margin-top:12px">Checks</div>
+  ${a.checks.map(([t,v])=>`<div class="blk ${t}"><span class="small">${t==='good'?'✓':'⚠'} ${esc(v)}</span></div>`).join('')}
+  ${st?res:declining===a.id?`<div class="blk risk"><b>Why are you declining?</b> <span class="small mute">${esc(a.req)} sees this.</span><div class="reasons">${a.reasons.map(r=>`<button data-rs="${esc(r)}" aria-pressed="false">${esc(r)}</button>`).join('')}</div><label class="small" for="dNote">Note (optional)</label><input type="text" id="dNote" placeholder="e.g. ask Arjun to add your service to K-001"><div class="row" style="margin-top:10px"><button class="btn danger sm" id="dGo" disabled>Confirm</button><button class="btn sm" id="dCancel">Cancel</button></div></div>`:
+  `<div class="row acts" style="margin-top:14px">${a.acts.map(([k,l,c,h])=>`<button class="btn ${c}" data-act="${k}" ${h?`title="${esc(h)}"`:''}>${esc(l)}</button>`).join('')}</div>${a.id==='arjun'?'<p class="small mute" style="margin:8px 0 0">Narrower access: Repository administration: write, on all repos.</p>':''}`}
+ </div></div></div>`;renderNotes()};
+const decide=(a,k,reason)=>{const r={
+ narrow:['good','Approved with narrower access','Sara gets Repository administration: write for 90 days. Security sees it on the dashboard. Sara can explain if this isn\'t enough.'],
+ approve:['good','Approved',a.id==='arjun'?'Sara gets org admin for 90 days. Security and Daniel Kim are told.':'Ananya gets the key for 6 months. K-001 and K-017 are flagged as possible duplicates.'],
+ keep:['good','Kept for 90 days','The temporary key becomes a normal key owned by Ravi. Kenji Watanabe is told.'],
+ expire:['warn','Will end Mon 1 Feb, 6:00 PM','Ravi is asked to request a normal key if paging still needs it.'],
+ ok:['good','Marked as fine','Nothing else to do.'],
+ decline:['risk',a.kind==='review'||a.kind==='fyi'?'Turned off':'Declined',`${a.req} is told why: "${reason||''}". They can change the request and send it again.`]}[k];
+ AS[a.id]={cls:r[0],head:r[1],sub:r[2]};declining=null;renderAp()};
+$('#v-approve').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=AP.find(x=>x.id===curAp);
+ if(b.dataset.ap){curAp=b.dataset.ap;declining=null;return renderAp()}
+ if(b.dataset.act){if(b.dataset.act==='decline'){declining=a.id;return renderAp()}return decide(a,b.dataset.act)}
+ if(b.dataset.rs){document.querySelectorAll('[data-rs]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#dGo').disabled=false;$('#dGo').dataset.r=b.dataset.rs;return}
+ if(b.id==='dCancel'){declining=null;return renderAp()}
+ if(b.id==='dGo'){const n=$('#dNote').value.trim();return decide(a,'decline',b.dataset.r+(n?' · '+n:''))}});
+
+/* Dashboard */
+let fFlag='';
+const KP=[['','All keys',k=>true,''],['Purpose unknown','Purpose unknown',k=>k.status==='Active'&&k.purpose==='Unknown','r'],['Creator left, still in use','Creator left, still in use',k=>flags(k).some(f=>f[0]==='Creator left, still in use'),'r'],['left','Creator left or no named creator',k=>k.status==='Active'&&k.here!=='Yes','r'],['Unused 6+ months','Unused 6+ months',k=>k.status==='Active'&&days(k.last)>180,'r'],['Admin','Admin access',k=>k.status==='Active'&&k.access==='Admin','r'],['never','Never expire',k=>k.status==='Active'&&k.exp==='Never','r'],['Same job as another key','Same job as another key',k=>k.status==='Active'&&(k.id==='K-001'||k.id==='K-017'),'']];
+const ownerOf=k=>k.owner||'Not recorded';
+const lastTxt=k=>{if(k.isNew)return'Just created';const d=days(k.last);return d===0?'Today':d===1?'Yesterday':d+' days ago'};
+const renderDash=()=>{
+ const active=KEYS.filter(k=>k.status==='Active');
+ const unk=active.filter(k=>k.purpose==='Unknown').length;
+ $('#dashTitle').textContent=`${unk} of ${active.length} keys have no known purpose`;
+ $('#kpis').innerHTML=KP.map(([id,l,fn,c])=>`<button class="kpi ${c}" data-kp="${esc(id)}" aria-pressed="${fFlag===id}"><b>${KEYS.filter(fn).length}</b><span>${esc(l)}</span></button>`).join('');
+ const tools=[...new Set(KEYS.map(k=>k.tool))].sort();
+ const ft=$('#fTool').value;$('#fTool').innerHTML='<option value="">All tools</option>'+tools.map(t=>`<option ${t===ft?'selected':''}>${esc(t)}</option>`).join('');
+ const q=$('#q').value.toLowerCase(),fa=$('#fAcc').value,fn=(KP.find(x=>x[0]===fFlag)||KP[0])[2];
+ const rows=KEYS.filter(k=>fn(k)&&(!ft||k.tool===ft)&&(!fa||k.access===fa)&&(!q||[k.id,k.name,k.creator,k.owner,k.purpose,k.tool].join(' ').toLowerCase().includes(q)));
+ const nw=KEYS.filter(k=>k.isNew).length;$('#count').textContent=`Showing ${rows.length} of ${KEYS.length} keys${nw?` (${nw} new through requests)`:''}. Click a row for details and actions.`;
+ $('#tbl tbody').innerHTML=rows.map(k=>`<tr data-k="${k.id}" class="${k.status==='Turned off'?'off':''}"><td><span class="nm">${esc(k.name)}</span><br><span class="small mute">${k.id}</span></td><td>${esc(k.tool)}</td><td>${k.purpose==='Unknown'?'<span class="mute">Unknown</span>':esc(k.purpose)}</td><td>${esc(k.access)}</td><td>${k.owner?esc(k.owner):`<span class="mute">Not recorded</span>`}<br><span class="small mute">made by ${esc(k.creator)}${k.here==='No'?' (left)':''}</span></td><td>${esc(lastTxt(k))}</td><td><div class="row" style="gap:4px">${flags(k).map(f=>`<span class="pill ${f[1]}">${esc(f[0])}</span>`).join('')}</div></td></tr>`).join('');renderNotes()};
+['#q','#fTool','#fAcc'].forEach(s=>$(s).addEventListener('input',renderDash));
+$('#kpis').addEventListener('click',e=>{const b=e.target.closest('[data-kp]');if(!b)return;fFlag=b.dataset.kp===fFlag?'':b.dataset.kp;renderDash()});
+
+const contactFor=k=>{const m=MGR[k.team];return k.here==='Yes'?{to:k.creator,cc:m,why:'you created it'}:{to:m,cc:'Security team',why:k.here==='No'?`it was created by ${k.creator}, who has left Kestrel, and you manage the ${k.team} team`:`it was created from a shared ${k.team} login, and you manage the ${k.team} team`}};
+const drawer=k=>{const d=days(k.last),inUse=d<=30&&!k.isNew;const c=contactFor(k);
+ $('#layer').innerHTML=`<div class="drawer" id="dr"><div role="dialog" aria-label="Key details">
+ <div class="row" style="justify-content:space-between"><span class="mute small">${k.id}</span><button class="btn sm" id="drClose">Close</button></div>
+ <h2 style="font-size:26px;margin:6px 0">${esc(k.name)}</h2>
+ <div class="row" style="gap:4px;margin-bottom:14px">${flags(k).map(f=>`<span class="pill ${f[1]}">${esc(f[0])}</span>`).join('')}</div>
+ <dl class="kv"><dt>Tool</dt><dd>${esc(k.tool)}</dd><dt>Purpose</dt><dd>${esc(k.purpose)}</dd><dt>Access</dt><dd>${esc(k.access)}</dd><dt>Touches</dt><dd>${esc(k.target)}</dd><dt>Owner</dt><dd>${esc(ownerOf(k))}</dd><dt>Created by</dt><dd>${esc(k.creator)} · ${esc(k.team)} · ${k.here==='Yes'?'still at Kestrel':k.here==='No'?'has left':'shared login'}</dd><dt>Last active</dt><dd>${esc(lastTxt(k))}${k.isNew?'':' ('+fmt(k.last)+')'}</dd><dt>Expires</dt><dd>${esc(k.exp)}</dd><dt>Depends on it</dt><dd>${esc(k.deps)}</dd>${k.note?`<dt>Note</dt><dd>${esc(k.note)}</dd>`:''}</dl>
+ ${k.status==='Active'?`<h3 style="font-size:18px;margin:20px 0 8px">Actions</h3>
+ ${inUse&&k.here!=='Yes'?`<div class="alert" style="border-color:var(--red);background:var(--redbg)"><b>Don't turn this off yet</b><p class="small" style="margin:4px 0 0">Used ${d===0?'today':d+' days ago'} and its creator is gone. Give it an owner first. ${esc(MGR[k.team])} manages the ${esc(k.team)} team.</p></div>`:''}
+ <div class="row">${!k.isNew&&(k.purpose==='Unknown'||k.purpose.startsWith('Probably')||!k.owner)?`<button class="btn pri" id="ask">Ask ${esc(c.to)}</button>`:''}${!k.isNew?`<button class="btn" id="assign">Assign owner</button>`:''}<button class="btn danger" id="off" ${inUse?'disabled title="Used in the last 30 days"':''}>Turn off</button></div>
+ ${inUse?'<p class="small mute">Keys used in the last 30 days can\'t be turned off from here without the owner\'s OK.</p>':''}`:'<p class="mute">This key is turned off.</p>'}
+ </div></div>`;
+ $('#drClose').onclick=()=>{$('#layer').innerHTML='';renderNotes()};
+ $('#dr').addEventListener('click',e=>{if(e.target.id==='dr'){$('#layer').innerHTML='';renderNotes()}});
+ $('#ask')?.addEventListener('click',()=>email(k));
+ renderNotes();
+ $('#assign')?.addEventListener('click',()=>{k.owner=MGR[k.team];toast(`${k.owner} is now the owner of ${k.name} and has been told.`);renderDash();drawer(k)});
+ $('#off')?.addEventListener('click',()=>{k.status='Turned off';toast(`${k.name} turned off. ${ownerOf(k)==='Not recorded'?MGR[k.team]:ownerOf(k)} has been told.`);renderDash();drawer(k)});
+};
+$('#tbl').addEventListener('click',e=>{const tr=e.target.closest('tr[data-k]');if(tr)drawer(KEYS.find(k=>k.id===tr.dataset.k))});
+
+const email=k=>{const c=contactFor(k),d=days(k.last);
+ $('#layer').insertAdjacentHTML('beforeend',`<div class="modal" id="md"><div role="dialog" aria-label="Email preview">
+ <h2 style="font-size:22px">Ask about this key</h2><p class="small mute" style="margin:4px 0 0">Sent automatically for every key with no known purpose or owner. Preview:</p>
+ <div class="email"><div class="hd">To: <b>${esc(c.to)}</b><br>Cc: <b>${esc(c.cc)}</b><br>Subject: <b>Is the ${esc(k.tool)} key "${esc(k.name)}" still needed?</b></div>
+ <p>Hi ${esc(c.to.split(' ')[0])},</p>
+ <p>We're asking you about this key because ${esc(c.why)}.</p>
+ <div class="keymini"><b>${esc(k.name)}</b> (${k.id}) · ${esc(k.tool)} · ${esc(k.access)}<br><span class="mute">Last used ${d===0?'today':d+' days ago'} · Purpose: ${esc(k.purpose)}</span></div>
+ <p>Please choose one by <b>5 Jan 2027</b>:</p>
+ <div class="row"><span class="btn sm pri">Keep it, and here's what it's for</span><span class="btn sm">Turn it off</span><span class="btn sm">It isn't mine</span></div>
+ <p class="small mute" style="margin-top:12px">"Keep it" asks for a purpose from the same list as new requests and makes you the owner. With no answer by 5 Jan, the security team reviews it. ${d<=30?'This key was used recently, so it will not be turned off without an owner\'s OK.':'Unused keys with no answer are turned off after the review.'}</p></div>
+ <div class="row"><button class="btn pri" id="send">Send email</button><button class="btn" id="mdClose">Cancel</button></div></div></div>`);
+ $('#mdClose').onclick=()=>{$('#md').remove();renderNotes()};
+ renderNotes();
+ $('#send').onclick=()=>{$('#md').remove();toast(`Email queued to ${c.to} (prototype, nothing is really sent).`)}};
+
+/* Design notes: DOM-bound annotations, shown only when "Design notes" is on */
+let notesOn=false,npMin=false;
+const curView=()=>['request','approve','dashboard'].find(v=>!$('#v-'+v).hidden)||'request';
+const NOTES=[
+ {v:'request',w:()=>R.step===1,sel:'.me',t:'Who you are comes from the HR directory (team, role, manager, project). Nothing to type, and it decides who approves.'},
+ {v:'request',w:()=>R.step===1,sel:'label[for=fPur]',t:'Purpose is a fixed dropdown, not free text. 19 of 32 keys today have no known purpose; every new key carries one.'},
+ {v:'request',w:()=>R.step===1&&R.purpose==='fix',sel:'.urg',t:'Urgent path: only for on-call engineers during a production incident, checked against the on-call rota.'},
+ {v:'request',w:()=>R.step===1,sel:'.acc',t:'Access level sets the route: read-only is instant, write needs the manager, admin needs the tool admin.'},
+ {v:'request',w:()=>R.step===1,sel:'label[for=fDur]',t:'No "forever" keys. 30 of 32 keys today never expire. Read-only up to 1 year, write 6 months, admin 90 days.'},
+ {v:'request',w:()=>R.step<3,sel:'#reqSide',t:'Before submitting, the requester sees who decides and how long it takes. The old IT process took 5 days with no visibility.'},
+ {v:'request',w:()=>R.step===2,sel:'.alert[data-k=dup]',t:'Duplicate check against existing keys. Reusing K-001 avoids a third key doing the same job.'},
+ {v:'request',w:()=>R.step===2,sel:'.alert[data-k=over]',t:'Least-access nudge: suggests narrower access instead of blocking. Keeping admin sends it to the tool admin.'},
+ {v:'request',w:()=>R.step===3,sel:'.tl',t:'The requester always knows the current state and who acts next, until the key works.'},
+ {v:'approve',w:()=>true,sel:'.msgs .blk',t:'One Slack message holds everything needed to decide: requester role and team from HR, purpose, scope, duration.'},
+ {v:'approve',w:()=>true,sel:'.chk-h',t:'The system runs the checks, so the approver doesn\'t have to investigate. Risks are shown first.'},
+ {v:'approve',w:()=>!AS[curAp],sel:'.acts',t:'One click. The safer option is the main button. Declining needs a reason the requester sees.'},
+ {v:'dashboard',w:()=>true,sel:'#kpis',t:'Counts come from Table A. Each one is a filter, so security goes straight to the keys that need attention.'},
+ {v:'dashboard',w:()=>true,sel:'#tbl th:last-child',t:'Flags say why a key needs attention: creator left, unused, unknown purpose, admin, duplicate.'},
+ {v:'dashboard',w:()=>!!$('#dr'),sel:'.drawer .alert',t:'Safety rule: a key used in the last 30 days is never turned off without an owner\'s OK. K-003 runs every build.'},
+ {v:'dashboard',w:()=>!!$('#md'),sel:'.email',t:'Cleaning up old keys: the creator and their manager are asked. If the creator left, the manager is. Security reviews keys nobody answers for.'}
+];
+const renderNotes=()=>{document.querySelectorAll('.pin').forEach(e=>e.remove());$('#np')?.remove();
+ if(!notesOn)return;const v=curView();const list=[];
+ for(const n of NOTES){if(n.v!==v||!n.w())continue;const el=document.querySelector(n.sel);if(!el||!el.getClientRects().length)continue;
+  list.push(n);const i=list.length;if(getComputedStyle(el).position==='static')el.style.position='relative';
+  const p=document.createElement('span');p.className='pin';p.textContent=i;p.setAttribute('aria-hidden','true');el.append(p)}
+ const d=document.createElement('div');d.className='np';d.id='np';d.setAttribute('role','complementary');d.setAttribute('aria-label','Design notes');
+ d.innerHTML=`<h3><span>Design notes · ${list.length}</span><button class="btn sm" id="npMin">${npMin?'Show':'Hide'}</button></h3>${npMin?'':`<ol>${list.map((n,i)=>`<li><b class="n">${i+1}</b><span>${esc(n.t)}</span></li>`).join('')}</ol>`}`;
+ document.body.append(d);$('#npMin').onclick=()=>{npMin=!npMin;renderNotes()}};
+$('#btnNotes').onclick=()=>{notesOn=!notesOn;$('#btnNotes').setAttribute('aria-pressed',notesOn);renderNotes()};
+addEventListener('resize',()=>notesOn&&renderNotes());
+
+/* Router: every screen and state has its own address, e.g. #request-r3-checks, #approve-arjun, #dashboard-k003-ask */
+const SC={r1:'R1',r2:'R2',r3:'R3',r4:'R4',blank:'blank'};
+const show=()=>{const [v0,a,b]=location.hash.slice(1).toLowerCase().split('-');const v=['request','approve','dashboard'].includes(v0)?v0:'request';
+ for(const n of ['request','approve','dashboard']){$('#v-'+n).hidden=n!==v;if(n===v)$('#nav-'+n).setAttribute('aria-current','page');else $('#nav-'+n).removeAttribute('aria-current')}
+ $('#layer').innerHTML='';
+ if(v==='request'&&SC[a]){setScen(SC[a]);if(b==='checks'||b==='outcome'){R.step=2;if(b==='outcome'){if(SC[a]==='R3')R.choice='reuse';if(SC[a]==='R2')R.choice2='keep';doSubmit()}else renderReq()}}
+ if(v==='approve'){if(a&&AP.some(x=>x.id===a)){curAp=a;declining=null}else if(R.step===3){const m={R2:'arjun',R3:'laura',R4:'fatima',R1:'hannah'}[R.scen];if(m)curAp=m}renderAp()}
+ window.scrollTo(0,0);
+ if(v==='dashboard'){renderDash();const k=a&&KEYS.find(x=>x.id.toLowerCase().replace('-','')===a);if(k){drawer(k);if(b==='ask')email(k)}}
+ renderNotes()};
+addEventListener('hashchange',show);
+
+/* Walkthrough for the video: each step is one address above */
+const TOUR=[
+ ['dashboard','Today at Kestrel','19 of 32 sampled keys have no known purpose, and 5 keys whose creators left are still in use.'],
+ ['request-r1','R-01 · Asking for a key','Pick the tool, purpose and access. Team, role and manager come from the HR directory.'],
+ ['request-r1-outcome','R-01 · Routine','Read-only is low risk, so the key is approved instantly. The Zendesk admin is told.'],
+ ['request-r2-checks','R-02 · Broad access','Org admin is far more than the purpose needs, so the portal suggests repo-level access.'],
+ ['approve-arjun','R-02 · The person who decides','If Sara keeps admin, the GitHub admin decides in Slack, with every check in one message.'],
+ ['request-r3-checks','R-03 · Already exists','The duplicate check finds K-001 and K-017 already posting deploy alerts to #deploys.'],
+ ['request-r3-outcome','R-03 · Reuse instead','Ananya adds her service to K-001\'s pipeline. No third key is made.'],
+ ['request-r4','R-04 · Urgent','2:47 AM on a Saturday, production alerts are down, and Ravi is on call.'],
+ ['request-r4-outcome','R-04 · Temporary key','The key arrives in a minute and ends after the next working day unless it is kept.'],
+ ['approve-fatima','R-04 · Review on Monday','The manager keeps it, lets it end, or turns it off.'],
+ ['dashboard-k003','Turning keys off safely','K-003\'s creator left, but every production build uses it. It gets an owner before anything is turned off.'],
+ ['dashboard-k007-ask','Cleaning up old keys','For keys with no known purpose, the creator and their manager are asked to keep or turn off each one.']
+];
+let tourI=-1;
+const renderTour=()=>{$('#tour')?.remove();document.body.classList.toggle('touring',tourI>=0);if(tourI<0)return;const [,h,c]=TOUR[tourI];
+ const d=document.createElement('div');d.className='tour';d.id='tour';d.setAttribute('role','region');d.setAttribute('aria-label','Walkthrough');
+ d.innerHTML=`<p><small>Step ${tourI+1} of ${TOUR.length} · ${esc(h)}</small>${esc(c)}</p><div class="row"><button class="btn sm" id="tPrev" ${tourI?'':'disabled'}>Back</button><button class="btn sm pri" id="tNext">${tourI===TOUR.length-1?'Finish':'Next'}</button><button class="btn sm" id="tEnd">Exit</button></div>`;
+ document.body.append(d);$('#tPrev').onclick=()=>tourGo(tourI-1);$('#tNext').onclick=()=>tourI===TOUR.length-1?tourGo(-1):tourGo(tourI+1);$('#tEnd').onclick=()=>tourGo(-1)};
+const tourGo=i=>{tourI=i;if(i>=0){const h=TOUR[i][0];const id=h.split('-')[1];if(AS[id])delete AS[id];if(location.hash==='#'+h)show();else location.hash=h}renderTour()};
+$('#btnTour').onclick=()=>tourGo(0);
+addEventListener('keydown',e=>{if(e.key==='Escape'){$('#layer').innerHTML='';renderNotes()}});
+const H=window.claude?.hot;
+H?.snapshot?.(()=>({R:R.step<3?R:null,AS,curAp,fFlag,notesOn,tourI}));
+const boot=d=>{if(d?.R)R=d.R;if(d?.AS)Object.assign(AS,d.AS);if(d?.curAp)curAp=d.curAp;if(typeof d?.fFlag==='string')fFlag=d.fFlag;if(d?.notesOn){notesOn=true;$('#btnNotes').setAttribute('aria-pressed','true')}renderReq();renderAp();renderDash();show();if(typeof d?.tourI==='number'&&d.tourI>=0){tourI=d.tourI;renderTour()}};
+H?.ready?H.ready(boot):boot(H?.data??{});
+}
+</script>
+</body>
+</html>
